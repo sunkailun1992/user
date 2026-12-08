@@ -2,7 +2,7 @@
 
 `user` 是用户中心微服务，负责真实用户体系、认证授权、租户、角色和权限资源管理。
 
-个人公共库固定为 `com:utils:2.2.4`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
+个人公共库固定为 `com:utils:2.2.5`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
 
 ## 启动入口
 
@@ -46,7 +46,9 @@
 
 第5阶段起登录、口令、令牌签发、注销与机器到机器凭证都在 Keycloak（`github-dev` 域，由 `../utils/ops/github-dev/keycloak/terraform` 管理）：浏览器经网关 BFF 登录（授权码加 PKCE），服务与脚本带 Bearer 访问令牌。user 不再签发或校验自签 JWT；登录、刷新、注销会话，第三方 HMAC 会话与开放接口签名校验，`/oauth2/*` 与发现文档，OAuth 客户端管理接口都已删除，不留兼容层。
 
-user 自己是资源服务器（`com:utils:2.2.4` 自动配置）：校验访问令牌的签发方、受众 `github-api` 与有效期，按令牌里的 `user_id` 与请求头 `X-Tenant-Id` 取业务上下文（权限码、`ROLE_<角色编码>`、`ROLE_<管理员分类>`、部门、数据范围、可访问租户）。角色编码不能用管理员分类的保留名（`PLATFORM_SUPER_ADMIN`、`TENANT_ADMIN`），建、改角色时拒绝，拼权限时跳过残留的重名角色。其他服务经 Dubbo 调 user 的 `SecurityContextRpcService` 取同一份上下文；user 自己用本地实现。
+user 自己是资源服务器（`com:utils:2.2.5` 自动配置）：校验访问令牌的签发方、受众 `github-api` 与有效期，按令牌里的 `user_id` 与请求头 `X-Tenant-Id` 取业务上下文（权限码、`ROLE_<角色编码>`、`ROLE_<管理员分类>`、部门、数据范围、可访问租户）。角色编码不能用管理员分类的保留名（`PLATFORM_SUPER_ADMIN`、`TENANT_ADMIN`），建、改角色时拒绝，拼权限时跳过残留的重名角色。其他服务经 Dubbo 向 user 取同一份上下文：用户上下文模式 `off` 时调 `SecurityContextRpcService`，其余模式凭事务令牌调 `UserContextRpcService` 取签名的上下文；user 自己在本地计算（bean 名 `securityContextSource`），不经 Dubbo、不申请事务令牌，模式不是 `off` 时同样签名后缓存。
+
+服务身份第三期（1.6.8 起）user 还是事务令牌服务，规则见 `../utils/docs/ai-coding/AUTH_SPEC.md` 的“用户上下文令牌”一节：`POST /internal/tts/token` 按 RFC 8693 用外部请求的访问令牌换事务令牌（`txntoken+jwt`，300 秒），申请方按客户端证书认（RFC 8705 `tls_client_auth`），只收 Nacos `fleet.security.tts.requesters` 登记的服务；`GET /internal/tts/jwks` 发布公钥集合。两条路径只给策略表 HTTP 路由 `user-tts` 登记的调用方。签名用 OpenBao Transit 的 `fleet-txn-token` 钥（ES256，不可导出，每周自动加一版），新版本先发布进公钥集合、满 10 分钟才用来签名；user 以证书登录 OpenBao 的 `user-tts` 角色，只许用这把钥签名、读公钥。用户上下文模式（Nacos `FLEET_SECURITY` 的 `fleet.security.user-context.mode`）缺省 `off`。
 
 当前用户接口在 `com.kellen.auth.controller.AuthController`：
 
@@ -500,7 +502,7 @@ docs/ai-coding
 
 ## 验证命令
 
-公共依赖固定为 `com:utils:2.2.4`。Actuator 管理端点使用公共包的独立令牌安全链；`security.actuator.token` 必须从个人 namespace 或环境注入，缺失时仅 health 可访问。业务接口只认 Keycloak 访问令牌，不使用该管理令牌。
+公共依赖固定为 `com:utils:2.2.5`。Actuator 管理端点使用公共包的独立令牌安全链；`security.actuator.token` 必须从个人 namespace 或环境注入，缺失时仅 health 可访问。业务接口只认 Keycloak 访问令牌，不使用该管理令牌。
 
 ```bash
 ./gradlew clean compileJava test
@@ -621,3 +623,7 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 ### utils 2.2.2（1.6.7）
 
 - 依赖升到 `com:utils:2.2.4`（服务身份第二期：内部 HTTP mTLS）：本服务代码不变。Nacos `FLEET_SECURITY` 策略里 `fleet.security.http.mode` 不是 `off` 时，HTTP 端口（含 Actuator）改 HTTPS、出示本服务证书、要客户端证书但不强制（`client-auth: want`），按策略表的 HTTP 部分核对调用方的 SPIFFE 身份：permissive 只记“本该拒绝”，strict 回 403；原有的访问令牌与运维令牌照旧。启动模式按 JVM 锁定，启动时 off 的 JVM 一直是明文；信任域改读共用键 `fleet.security.trust-domain`。CI 固定到 utils 发布提交 fbe4f86。utils 2.2.2 起身份过滤器挂到每一条安全链，HTTP 启动模式不是 off 时有链缺它就启动失败；内部 HTTP 客户端在 TLS 模式下不按注册中心元数据退回明文。
+
+### utils 2.2.5（1.6.8）
+
+- 依赖升到 `com:utils:2.2.5`（服务身份第三期：用户上下文令牌）：新增事务令牌服务（`/internal/tts/token`、`/internal/tts/jwks`）与签名钥（OpenBao Transit），新增签名的业务上下文接口 `UserContextRpcService#current()`；user 自己的请求在本地计算业务上下文，用户上下文模式不是 `off` 时签名后缓存；`getUserById` 在线程上有用户上下文时核对租户，strict 拒绝、permissive 只记。修 `findResourcesByUserId` 在外层查询范围里调用时清掉外层的数据权限忽略标记、随后的角色查询被线程上用户的数据权限过滤而缺角色。用户上下文模式缺省 `off`，取业务上下文的方式与 1.6.7 相同；改成 permissive 或 strict 要先把 rpc 与 http 都定为 strict。本地灰度的 `rpc-sources` 加 `UserContextRpcService`。测试新增 utils 与 fleet-identity 的 test-fixtures 依赖。CI 固定到 utils 发布提交 a1acfe7。
