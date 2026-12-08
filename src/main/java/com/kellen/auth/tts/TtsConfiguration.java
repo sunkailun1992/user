@@ -1,0 +1,102 @@
+package com.kellen.auth.tts;
+
+import com.kellen.security.identity.IdentityProperties;
+import com.kellen.security.identity.SecurityStartupModes;
+import com.kellen.security.identity.WorkloadIdentitySource;
+import com.kellen.security.identity.openbao.OpenBaoTransit;
+import com.kellen.security.identity.openbao.TransitOperations;
+import com.kellen.security.identity.openbao.TransitUnavailableException;
+import com.kellen.security.txn.FleetTxnTokenAutoConfiguration;
+import com.nimbusds.jose.KeySourceException;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+import io.micrometer.core.instrument.Metrics;
+import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
+import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.type.AnnotatedTypeMetadata;
+
+import java.time.Clock;
+
+/**
+ * 令牌服务（服务身份第三期）的签名部分：登录 OpenBao 的 Transit 客户端、签名钥的轮换阶段、经 Transit 签名的签名器，以及本服务
+ * 自己验签用的本地公钥集合（bean 名 {@value FleetTxnTokenAutoConfiguration#JWK_SOURCE}：utils 的自动配置见到同名 bean 就不再建
+ * 经内部 HTTP 取的远程公钥集合）。
+ *
+ * <p>只在服务身份开启时建：登录 OpenBao 要出示服务证书，令牌端点要核对 mTLS 对端身份。都是 off 时 user 照常启动，这些都不建。</p>
+ *
+ * @author 孙凯伦
+ */
+@Configuration(proxyBeanMethods = false)
+@Conditional(TtsConfiguration.OnServiceIdentity.class)
+@EnableConfigurationProperties(TtsProperties.class)
+public class TtsConfiguration {
+
+    /**
+     * 以证书认证登录 {@code fleet.security.tts.openbao-role} 的 Transit 客户端；登录失败只记 WARN，用到时再登录。
+     *
+     * @param identity   服务身份配置：OpenBao 地址与 Transit 挂载点
+     * @param source     身份来源
+     * @param properties 令牌服务配置
+     * @return Transit 客户端，容器关闭时关
+     */
+    @Bean(destroyMethod = "close")
+    public TransitOperations txnSigningTransit(IdentityProperties identity, WorkloadIdentitySource source, TtsProperties properties) {
+        return OpenBaoTransit.login(identity, source, properties.getOpenbaoRole(), Metrics.globalRegistry);
+    }
+
+    /**
+     * @param txnSigningTransit Transit 客户端
+     * @param properties        令牌服务配置
+     * @return 签名钥的轮换阶段
+     */
+    @Bean
+    public TxnSigningKeys txnSigningKeys(TransitOperations txnSigningTransit, TtsProperties properties) {
+        return new TxnSigningKeys(txnSigningTransit, properties, Clock.systemUTC());
+    }
+
+    /**
+     * @param txnSigningTransit Transit 客户端
+     * @param properties        令牌服务配置
+     * @return 经 Transit 签 ES256 的签名器
+     */
+    @Bean
+    public TransitJwsSigner transitJwsSigner(TransitOperations txnSigningTransit, TtsProperties properties) {
+        return new TransitJwsSigner(txnSigningTransit, properties.getSigningKey().getName());
+    }
+
+    /**
+     * 本服务验签用的公钥集合：直接取此刻发布的，不走网络。读不到 Transit 时按 {@link JWKSource} 的约定报
+     * {@link KeySourceException}，验证方记 {@code keys_unavailable}。
+     *
+     * @param txnSigningKeys 签名钥的轮换阶段
+     * @return 公钥来源
+     */
+    @Bean(FleetTxnTokenAutoConfiguration.JWK_SOURCE)
+    public JWKSource<SecurityContext> txnJwkSource(TxnSigningKeys txnSigningKeys) {
+        return (selector, context) -> {
+            try {
+                return selector.select(txnSigningKeys.published());
+            } catch (TransitUnavailableException e) {
+                throw new KeySourceException("读不到 Transit 的签名钥", e);
+            }
+        };
+    }
+
+    /**
+     * 服务身份开启：本 JVM 记下的启动模式里有一条链路不是 off，与 {@code FleetWorkloadIdentityAutoConfiguration} 的条件相同。
+     * 不用 {@code @ConditionalOnBean(WorkloadIdentitySource.class)}：本类是应用自己的配置，先于自动配置处理，那时身份来源还没登记。
+     */
+    static final class OnServiceIdentity extends SpringBootCondition {
+
+        @Override
+        public ConditionOutcome getMatchOutcome(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            return SecurityStartupModes.anyNotOff() ? ConditionOutcome.match("服务身份已开启")
+                    : ConditionOutcome.noMatch("启动模式都是 off，没有服务身份");
+        }
+    }
+}
