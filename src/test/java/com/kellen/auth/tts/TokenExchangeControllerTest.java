@@ -1,6 +1,7 @@
 package com.kellen.auth.tts;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kellen.auth.service.AuthSecurityContextResolver;
 import com.kellen.security.SecurityUser;
 import com.kellen.security.http.servlet.HttpCallerIdentity;
 import com.kellen.security.identity.MutableClock;
@@ -39,6 +40,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -451,7 +455,9 @@ class TokenExchangeControllerTest {
     private MockMvc mvc(SubjectTokenValidator subjectTokens) {
         TxnTokenIssuer issuer = new TxnTokenIssuer(signingKeys, new TransitJwsSigner(transit, "fleet-txn-token"), properties,
                 TtsTestRegistry.TRUST_DOMAIN, clock);
-        TokenExchangeController controller = new TokenExchangeController(properties, subjectTokens, this::resolve, issuer,
+        AuthSecurityContextResolver securityContext = mock(AuthSecurityContextResolver.class);
+        when(securityContext.resolve(any(), any())).thenAnswer(invocation -> resolve(invocation.getArgument(0), invocation.getArgument(1)));
+        TokenExchangeController controller = new TokenExchangeController(properties, subjectTokens, securityContext, issuer,
                 TtsTestRegistry.TRUST_DOMAIN, registry);
         return MockMvcBuilders.standaloneSetup(controller).build();
     }

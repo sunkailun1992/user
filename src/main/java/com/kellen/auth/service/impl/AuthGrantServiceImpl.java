@@ -313,6 +313,8 @@ public class AuthGrantServiceImpl implements AuthGrantService {
      */
     @Override
     public List<AuthResource> findResourcesByUserId(String userId) {
+        // 进入前已在忽略（如业务上下文计算的 AuthQueryScope 里）：出来时不能清掉外层的标记，否则外层之后的查询被数据权限过滤。
+        boolean ignoredBefore = DataPermissionContextHolder.isIgnore();
         try {
             // 授权配置表是认证基础数据，登录和当前资源查询不能被业务数据权限过滤。
             DataPermissionContextHolder.ignore();
@@ -342,8 +344,10 @@ public class AuthGrantServiceImpl implements AuthGrantService {
             return authResourceMapper.selectList(new LambdaQueryWrapper<AuthResource>().in(AuthResource::getId, resourceIds)
                     .eq(AuthResource::getState, AuthStateEnum.启用).orderByAsc(AuthResource::getSort));
         } finally {
-            // 清理数据权限忽略标记。
-            DataPermissionContextHolder.clear();
+            // 只清自己设的忽略标记。
+            if (!ignoredBefore) {
+                DataPermissionContextHolder.clear();
+            }
         }
     }
 

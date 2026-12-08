@@ -317,7 +317,7 @@ class AuthManagementTenantBoundaryHttpIntegrationTest {
             AuthTenantController.class, AuthUserServiceImpl.class, AuthRoleServiceImpl.class, AuthDeptServiceImpl.class, AuthResourceServiceImpl.class,
             AuthTenantServiceImpl.class, AuthUserServiceQuery.class, AuthRoleServiceQuery.class, AuthDeptServiceQuery.class, AuthResourceServiceQuery.class,
             AuthTenantServiceQuery.class, AuthUserServiceResults.class, AuthRoleServiceResults.class, AuthDeptServiceResults.class,
-            AuthResourceServiceResults.class, AuthTenantServiceResults.class, AuthTenantManagementAccess.class, SecurityContextRpcServiceImpl.class,
+            AuthResourceServiceResults.class, AuthTenantServiceResults.class, AuthTenantManagementAccess.class, SecurityContextRpcServiceImpl.class, AuthSecurityContextResolver.class,
             AuthGrantServiceImpl.class, AuthTenantAccess.class, AuthDataScopeResolver.class, AuthSecurityContextInvalidator.class,
             GlobalExceptionHandler.class})
     @ImportAutoConfiguration({

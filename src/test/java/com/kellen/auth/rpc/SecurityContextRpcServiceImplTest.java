@@ -2,6 +2,7 @@ package com.kellen.auth.rpc;
 
 import com.kellen.auth.service.AuthDataScopeResolver;
 import com.kellen.auth.service.AuthSecurityContextInvalidator;
+import com.kellen.auth.service.AuthSecurityContextResolver;
 import com.kellen.auth.service.AuthTenantAccess;
 import com.kellen.auth.service.impl.AuthGrantServiceImpl;
 import com.kellen.auth.service.results.AuthResourceServiceResults;
@@ -209,7 +210,7 @@ class SecurityContextRpcServiceImplTest {
      * 测试上下文：H2 认证表加提供方与它依赖的组件。
      */
     @Configuration(proxyBeanMethods = false)
-    @Import({AuthH2TestConfiguration.class, SecurityContextRpcServiceImpl.class, AuthTenantAccess.class, AuthDataScopeResolver.class,
+    @Import({AuthH2TestConfiguration.class, SecurityContextRpcServiceImpl.class, AuthSecurityContextResolver.class, AuthTenantAccess.class, AuthDataScopeResolver.class,
             AuthGrantServiceImpl.class, AuthSecurityContextInvalidator.class})
     static class Config {
 

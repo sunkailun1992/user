@@ -1,5 +1,6 @@
 package com.kellen.auth.tts;
 
+import com.kellen.auth.service.AuthSecurityContextResolver;
 import com.kellen.security.http.HttpAccessPolicy;
 import com.kellen.security.identity.FakeIdentitySource;
 import com.kellen.security.identity.IdentityProperties;
@@ -8,8 +9,6 @@ import com.kellen.security.identity.SecurityStartupModes;
 import com.kellen.security.identity.TestPki;
 import com.kellen.security.identity.WorkloadIdentitySource;
 import com.kellen.security.identity.openbao.TransitOperations;
-import com.kellen.security.oauth2.SecurityContextResult;
-import com.kellen.security.oauth2.SecurityContextRpcService;
 import com.kellen.security.txn.FleetTxnTokenAutoConfiguration;
 import com.kellen.security.txn.TxnTokenVerifier;
 import com.nimbusds.jose.KeySourceException;
@@ -28,6 +27,7 @@ import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * 令牌服务的装配：只在服务身份开启时建（启动模式都是 off 时 user 照常启动、什么都不建）；开启时本服务验签用本地的公钥集合，
@@ -61,6 +61,7 @@ class TtsConfigurationTest {
                 .doesNotHaveBean(TxnJwksController.class)
                 .doesNotHaveBean(SubjectTokenValidator.class)
                 .doesNotHaveBean(TxnTokenIssuer.class)
+                .doesNotHaveBean(SecurityContextSigner.class)
                 .doesNotHaveBean(TokenExchangeController.class)
                 .doesNotHaveBean(FleetTxnTokenAutoConfiguration.JWK_SOURCE)
                 .doesNotHaveBean(TxnTokenVerifier.class));
@@ -73,8 +74,7 @@ class TtsConfigurationTest {
         runner.withBean(IdentityProperties.class, TtsConfigurationTest::identityProperties)
                 .withBean(WorkloadIdentitySource.class, () -> new FakeIdentitySource(TestPki.create("github-dev"), "user"))
                 .withBean(OAuth2ResourceServerProperties.class, TtsConfigurationTest::resourceServerProperties)
-                .withBean(SecurityContextRpcService.class, () -> (userId, tenantId) ->
-                        SecurityContextResult.of(SecurityContextResult.Status.USER_NOT_FOUND))
+                .withBean(AuthSecurityContextResolver.class, () -> mock(AuthSecurityContextResolver.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed()
                             .hasSingleBean(TransitOperations.class)
@@ -83,6 +83,7 @@ class TtsConfigurationTest {
                             .hasSingleBean(TxnJwksController.class)
                             .hasSingleBean(SubjectTokenValidator.class)
                             .hasSingleBean(TxnTokenIssuer.class)
+                            .hasSingleBean(SecurityContextSigner.class)
                             .hasSingleBean(TokenExchangeController.class)
                             .hasSingleBean(TxnTokenVerifier.class);
                     @SuppressWarnings("unchecked")

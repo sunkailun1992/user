@@ -103,6 +103,15 @@ traffic:
           - message
           - rag
           - report
+        # 服务身份第三期：用户上下文模式不是 off 时，各服务的资源服务器与 Dubbo 提供方凭事务令牌向 user 取签名的业务上下文，调用方同上。
+        "[com.kellen.security.oauth2.UserContextRpcService]":
+          - ai
+          - ai-agent
+          - ai-memory
+          - mcp
+          - message
+          - rag
+          - report
 
 dubbo:
   provider:

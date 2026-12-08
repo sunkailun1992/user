@@ -1,5 +1,6 @@
 package com.kellen.auth.tts;
 
+import com.kellen.auth.service.AuthSecurityContextResolver;
 import com.kellen.auth.support.ResourceServerTestConfiguration;
 import com.kellen.security.http.HttpAccessPolicy;
 import com.kellen.security.http.HttpSecurityPolicy;
@@ -10,7 +11,6 @@ import com.kellen.security.identity.SecurityMode;
 import com.kellen.security.identity.SecurityStartupModes;
 import com.kellen.security.identity.TestPki;
 import com.kellen.security.identity.openbao.FakeTransit;
-import com.kellen.security.oauth2.SecurityContextRpcService;
 import com.kellen.security.txn.TxnTokens;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -36,6 +36,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.x509;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -159,12 +160,14 @@ class TtsRouteWhitelistTest {
         /**
          * 令牌端点；主体令牌、业务上下文与签名都不会用到（请求在调用方认证就停下）。
          *
-         * @param tokens          计数
-         * @param securityContext 业务上下文（占位，用到就报错）
+         * @param tokens 计数
          * @return 端点
          */
         @Bean
-        TokenExchangeController tokenExchangeController(SimpleMeterRegistry tokens, SecurityContextRpcService securityContext) {
+        TokenExchangeController tokenExchangeController(SimpleMeterRegistry tokens) {
+            AuthSecurityContextResolver securityContext = mock(AuthSecurityContextResolver.class, invocation -> {
+                throw new IllegalStateException("请求在调用方认证就停下，不加载业务上下文");
+            });
             MutableClock clock = new MutableClock(Instant.parse("2026-12-08T00:00:00Z"));
             FakeTransit transit = new FakeTransit(clock);
             TtsProperties properties = TtsTestRegistry.properties();

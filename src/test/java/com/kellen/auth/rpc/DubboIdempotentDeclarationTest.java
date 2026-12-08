@@ -2,6 +2,7 @@ package com.kellen.auth.rpc;
 
 import com.kellen.rpc.user.UserRpcService;
 import com.kellen.security.oauth2.SecurityContextRpcService;
+import com.kellen.security.oauth2.UserContextRpcService;
 import org.apache.dubbo.config.annotation.DubboService;
 import org.apache.dubbo.config.annotation.Method;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,11 @@ class DubboIdempotentDeclarationTest {
     @Test
     void getUserByIdIsDeclaredIdempotent() {
         assertDeclaredIdempotent(UserRpcServiceImpl.class, UserRpcService.class, "getUserById");
+    }
+
+    @Test
+    void currentIsDeclaredIdempotent() {
+        assertDeclaredIdempotent(UserContextRpcServiceImpl.class, UserContextRpcService.class, "current");
     }
 
     private static void assertDeclaredIdempotent(Class<?> implementation, Class<?> contract, String method) {

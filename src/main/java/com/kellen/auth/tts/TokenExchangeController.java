@@ -1,12 +1,12 @@
 package com.kellen.auth.tts;
 
+import com.kellen.auth.service.AuthSecurityContextResolver;
 import com.kellen.security.SecurityUser;
 import com.kellen.security.http.servlet.HttpCallerIdentity;
 import com.kellen.security.identity.FleetWorkloadIdentityAutoConfiguration;
 import com.kellen.security.identity.SpiffeId;
 import com.kellen.security.identity.openbao.TransitUnavailableException;
 import com.kellen.security.oauth2.SecurityContextResult;
-import com.kellen.security.oauth2.SecurityContextRpcService;
 import com.kellen.security.txn.TxnTokens;
 import com.kellen.utils.json.JsonUtil;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -51,7 +51,7 @@ import java.util.regex.Pattern;
  *       {@code subject_token}、{@code audience}（本信任域）、{@code scope}（能解析、不为空）、{@code request_details}、
  *       {@code request_context}；</li>
  *   <li>主体令牌：交给 {@link SubjectTokenValidator}；</li>
- *   <li>业务上下文规则（user 的 {@code resolve}）：用户存在且启用，请求的租户可访问（没给就用缺省租户），登记的 Keycloak 用户 ID
+ *   <li>业务上下文规则（{@link AuthSecurityContextResolver}，与旧接口 {@code resolve} 同一份计算）：用户存在且启用，请求的租户可访问（没给就用缺省租户），登记的 Keycloak 用户 ID
  *       等于令牌的 {@code sub}；</li>
  *   <li>范围不超过申请方的登记（{@value TxnTokens#SCOPE_RPC} 包含 {@value TxnTokens#SCOPE_CONTEXT}），否则 400 {@code invalid_scope}；</li>
  *   <li>签发。</li>
@@ -89,7 +89,7 @@ public class TokenExchangeController {
 
     private final SubjectTokenValidator subjectTokens;
 
-    private final SecurityContextRpcService securityContext;
+    private final AuthSecurityContextResolver securityContext;
 
     private final TxnTokenIssuer issuer;
 
@@ -102,13 +102,13 @@ public class TokenExchangeController {
      *
      * @param properties      令牌服务配置：申请方登记表
      * @param subjectTokens   主体令牌的校验
-     * @param securityContext 业务上下文规则（user 的 {@code resolve}）
+     * @param securityContext 业务上下文规则
      * @param issuer          事务令牌的签发
      * @param trustDomain     信任域
      */
     @Autowired
     public TokenExchangeController(TtsProperties properties, SubjectTokenValidator subjectTokens,
-                                   SecurityContextRpcService securityContext, TxnTokenIssuer issuer,
+                                   AuthSecurityContextResolver securityContext, TxnTokenIssuer issuer,
                                    @Value("${" + FleetWorkloadIdentityAutoConfiguration.TRUST_DOMAIN + "}") String trustDomain) {
         this(properties, subjectTokens, securityContext, issuer, trustDomain, Metrics.globalRegistry);
     }
@@ -116,13 +116,13 @@ public class TokenExchangeController {
     /**
      * @param properties      令牌服务配置：申请方登记表
      * @param subjectTokens   主体令牌的校验
-     * @param securityContext 业务上下文规则（user 的 {@code resolve}）
+     * @param securityContext 业务上下文规则
      * @param issuer          事务令牌的签发
      * @param trustDomain     信任域
      * @param registry        计数器注册到这里
      */
     public TokenExchangeController(TtsProperties properties, SubjectTokenValidator subjectTokens,
-                                   SecurityContextRpcService securityContext, TxnTokenIssuer issuer, String trustDomain,
+                                   AuthSecurityContextResolver securityContext, TxnTokenIssuer issuer, String trustDomain,
                                    MeterRegistry registry) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.subjectTokens = Objects.requireNonNull(subjectTokens, "subjectTokens");

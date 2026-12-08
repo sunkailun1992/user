@@ -8,6 +8,7 @@ import com.kellen.security.identity.openbao.OpenBaoTransit;
 import com.kellen.security.identity.openbao.TransitOperations;
 import com.kellen.security.identity.openbao.TransitUnavailableException;
 import com.kellen.security.txn.FleetTxnTokenAutoConfiguration;
+import com.kellen.security.txn.SignedContextCodec;
 import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
@@ -97,6 +98,21 @@ public class TtsConfiguration {
                                          Environment environment) {
         return new TxnTokenIssuer(txnSigningKeys, transitJwsSigner, properties,
                 environment.getRequiredProperty(FleetWorkloadIdentityAutoConfiguration.TRUST_DOMAIN), Clock.systemUTC());
+    }
+
+    /**
+     * 业务上下文的签名器：签名的业务上下文接口与本服务的业务上下文来源共用，与事务令牌同一把签名钥。编码器由 utils 在有
+     * {@value FleetTxnTokenAutoConfiguration#JWK_SOURCE} 时建（就是下面的公钥集合）。
+     *
+     * @param txnSigningKeys   签名钥的轮换阶段
+     * @param transitJwsSigner 经 Transit 签名的签名器
+     * @param codec            业务上下文的编码
+     * @return 业务上下文的签名器
+     */
+    @Bean
+    public SecurityContextSigner securityContextSigner(TxnSigningKeys txnSigningKeys, TransitJwsSigner transitJwsSigner,
+                                                       SignedContextCodec codec) {
+        return new SecurityContextSigner(txnSigningKeys, transitJwsSigner, codec, Clock.systemUTC());
     }
 
     /**

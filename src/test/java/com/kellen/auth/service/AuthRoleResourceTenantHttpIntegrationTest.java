@@ -321,7 +321,7 @@ class AuthRoleResourceTenantHttpIntegrationTest {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(name = "test.role-resource.tenant.fixture", havingValue = "true")
     @Import({AuthH2TestConfiguration.class, AuthGrantController.class, AuthGrantServiceImpl.class, AuthTenantManagementAccess.class,
-            SecurityContextRpcServiceImpl.class, AuthTenantAccess.class, AuthDataScopeResolver.class, AuthSecurityContextInvalidator.class,
+            SecurityContextRpcServiceImpl.class, AuthSecurityContextResolver.class, AuthTenantAccess.class, AuthDataScopeResolver.class, AuthSecurityContextInvalidator.class,
             GlobalExceptionHandler.class})
     @ImportAutoConfiguration({
             FleetResourceServerAutoConfiguration.class,
