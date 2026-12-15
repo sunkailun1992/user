@@ -3,11 +3,12 @@ package com.kellen.database;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.kellen.test.containers.PostgresqlSchemaFixture;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -17,9 +18,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** 服务自己的 Flyway 迁移在独占 schema 上实际执行，并回归布尔、时间与大小写不敏感比较；不连接真实业务库。 */
-@EnabledIfEnvironmentVariable(named = "FLEET_PG_TEST_URL", matches = ".+")
-class PostgresqlSchemaLiveTest extends PostgresqlSchemaFixture {
+/**
+ * 服务自己的 Flyway 迁移在 CI 起的临时 PostgreSQL 18 上实际执行（每个测试独占 schema），并回归布尔、时间与大小写不敏感比较。
+ * 本机没有 Docker 时整类跳过。
+ */
+@Testcontainers(disabledWithoutDocker = true)
+class PostgresqlSchemaIT extends PostgresqlSchemaFixture {
 
     private static final List<String> TABLES = List.of("auth_dept", "auth_resource", "auth_role", "auth_role_data_scope",
             "auth_role_resource", "auth_tenant", "auth_user", "auth_user_role", "auth_user_tenant");
@@ -94,7 +98,7 @@ class PostgresqlSchemaLiveTest extends PostgresqlSchemaFixture {
     void everyEntityFieldMapsToAColumnOfItsTable() throws Exception {
         migrate(null);
         var assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "entity-columns");
-        for (Class<?> entity : EntityBaseFieldsTest.ENTITIES) {
+        for (Class<?> entity : AuthEntities.ALL) {
             TableInfo info = TableInfoHelper.initTableInfo(assistant, entity);
             List<String> mapped = new ArrayList<>(List.of(info.getKeyColumn()));
             info.getFieldList().forEach(field -> mapped.add(field.getColumn()));

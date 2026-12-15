@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * 从服务自己的迁移文件取 H2（PostgreSQL 模式）能执行的建表语句：V1 的建表，再按版本顺序套用之后各版的列改名与新增列。
  *
- * <p>只供不连 PostgreSQL 的 HTTP 集成测试用；真实结构由 {@code PostgresqlSchemaLiveTest} 在 PostgreSQL 上迁移核对。</p>
+ * <p>只供不连 PostgreSQL 的 HTTP 集成测试用；真实结构由 {@code PostgresqlSchemaIT} 在 PostgreSQL 上迁移核对。</p>
  */
 public final class MigrationTables {
 

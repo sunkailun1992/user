@@ -2,10 +2,10 @@ package com.kellen.auth.keycloak;
 
 import com.kellen.security.oauth2.client.FleetOAuth2ClientAutoConfiguration;
 import com.kellen.security.oauth2.client.FleetOAuth2Clients;
+import com.kellen.test.containers.SharedKeycloak;
 import com.kellen.utils.enumeration.ReturnCode;
 import com.kellen.utils.exception.UserException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
 import java.util.Map;
@@ -30,19 +31,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 对 NAS 上真实 Keycloak（github-dev 域，Terraform 管理）的账号同步：经 github-user-admin 的客户端凭证（与线上同一套
- * {@link KeycloakAccountConfiguration} 与 utils 出站令牌）调 Admin REST API，建临时账号、改资料、启停、重置口令、删除，逐步读回。
+ * 对 CI 起的临时 Keycloak（fleet-test-support 的测试域 github-dev，{@code github-user-admin} 的角色照 Terraform 管理的那一份）做账号同步：
+ * 经 github-user-admin 的客户端凭证（与线上同一套 {@link KeycloakAccountConfiguration} 与 utils 出站令牌）调 Admin REST API，
+ * 建临时账号、改资料、启停、重置口令、删除，逐步读回。
  *
- * <p>只在设置了 {@code FLEET_KC_TEST_USER_ADMIN_CLIENT_SECRET} 时运行（本机私有的 fleet-kc-test.env，由 kc_test_user.py 生成）；
- * HTTPS 证书由 mkcert 签发，JDK 信任库已导入其根证书。CI 不设置这些变量，自动跳过。临时账号的用户名带随机后缀，测试结束一定删除。</p>
+ * <p>本机没有 Docker 时整类跳过。客户端密钥每次启动现生成；账号的用户名带随机后缀，测试结束一定删除。</p>
  */
-@EnabledIfEnvironmentVariable(named = "FLEET_KC_TEST_USER_ADMIN_CLIENT_SECRET", matches = ".+")
-@SpringBootTest(classes = KeycloakAccountLiveTest.Config.class, properties = {
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(classes = KeycloakAccountIT.Config.class, properties = {
         "spring.security.oauth2.client.registration.keycloak-admin.provider=keycloak",
         "spring.security.oauth2.client.registration.keycloak-admin.client-id=github-user-admin",
         "spring.security.oauth2.client.registration.keycloak-admin.authorization-grant-type=client_credentials",
         "fleet.keycloak.admin.client-registration-id=keycloak-admin"})
-class KeycloakAccountLiveTest {
+class KeycloakAccountIT {
 
     @Autowired
     private KeycloakAccountClient client;
@@ -54,12 +55,12 @@ class KeycloakAccountLiveTest {
     private FleetOAuth2Clients clients;
 
     @DynamicPropertySource
-    static void live(DynamicPropertyRegistry registry) {
-        registry.add("fleet.keycloak.admin.issuer-uri", () -> System.getenv("FLEET_KC_TEST_ISSUER"));
+    static void container(DynamicPropertyRegistry registry) {
+        registry.add("fleet.keycloak.admin.issuer-uri", () -> SharedKeycloak.shared().issuer());
         registry.add("spring.security.oauth2.client.provider.keycloak.token-uri",
-                () -> System.getenv("FLEET_KC_TEST_ISSUER") + "/protocol/openid-connect/token");
+                () -> SharedKeycloak.shared().issuer() + "/protocol/openid-connect/token");
         registry.add("spring.security.oauth2.client.registration.keycloak-admin.client-secret",
-                () -> System.getenv("FLEET_KC_TEST_USER_ADMIN_CLIENT_SECRET"));
+                () -> SharedKeycloak.shared().userAdminClientSecret());
     }
 
     @Test
