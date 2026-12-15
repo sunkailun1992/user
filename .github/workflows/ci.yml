@@ -43,7 +43,7 @@ jobs:
         with:
           repository: sunkailun1992/utils
           # Match com:utils:2.4.0 exactly when dependency main advances.
-          ref: 8a21f84aac1f44b7b6b9b1a8afe314c91f7caa8e # com:utils 2.4.0
+          ref: 901163939058fd025daef0881f3cdda204d050e5 # com:utils 2.4.0, com:fleet-test-support 1.0.1
           path: .ci-utils
 
       - name: Hide CI dependency checkout from scans

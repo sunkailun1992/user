@@ -108,7 +108,7 @@ testing {
             useJUnitJupiter()
             dependencies {
                 implementation project()
-                implementation 'com:fleet-test-support:1.0.0'
+                implementation 'com:fleet-test-support:1.0.1' // 1.0.1 起测试域允许改用户名，账号同步测试要用。
             }
             targets {
                 all {

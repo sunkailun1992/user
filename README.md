@@ -638,6 +638,6 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 
 ### 容器集成测试与 utils 2.4.0（1.7.1）
 
-- 依赖升到 `com:utils:2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）、`com:fleet-identity:1.1.1`（只改测试夹具）：生产代码、接口与配置不变。
+- 依赖升到 `com:utils:2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）、`com:fleet-identity:1.1.1`（只改测试夹具）：生产代码、接口与配置不变。测试支撑用 `com:fleet-test-support:1.0.1`，它的测试域与线上一样允许改用户名。
 - 表结构与 Keycloak 账号同步两类测试移到 `src/integrationTest`，改由 CI 起临时 PostgreSQL 18 与 Keycloak 容器，不再需要 NAS 上的测试库、测试域和 `FLEET_PG_TEST`、`FLEET_KC_TEST` 开头的环境变量；CI 逐类核对实际执行数，有跳过就失败。单元测试与容器测试共用的实体清单放在 `src/testFixtures`。
 - 回滚：退回 `1.7.0`（utils 2.3.0、fleet-identity 1.1.0），没有数据库变更。
