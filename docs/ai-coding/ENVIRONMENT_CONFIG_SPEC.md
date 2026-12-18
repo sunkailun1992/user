@@ -21,3 +21,18 @@ config 与 discovery 共用 custom.nacos-ip/custom.namespace。Dubbo、Nacos AI 
 当前个人 Nacos 的控制台使用 18080，Spring Cloud/SDK server-addr 使用 8848，客户端 gRPC 使用 9848；控制台 URL 不能直接作为 server-addr。命名空间 ID 为 github-dev，与显示名一致。真实地址及账号密码只填入上述本机私有文件。
 
 只读校验：在 utils 运行 python3 ops/github-dev/scripts/verify_configuration.py。发布前读回旧配置，已有内容更新必须 CAS；发布后逐项读回，不能以命令成功代替运行验收。
+
+## 访问 Keycloak 与 OpenBao 的超时（1.7.2 起）
+
+缺省值写在代码里，Nacos 不配也生效；要改就加在 `user-spring.yaml`，客户端在启动时建好，改了重启 user 才生效。
+
+| 键 | 缺省 | 管什么 | 由谁读 |
+|---|---|---|---|
+| `fleet.keycloak.admin.connect-timeout` | 2s | 连接 Keycloak 管理接口（账号同步） | user |
+| `fleet.keycloak.admin.read-timeout` | 5s | 一次管理接口请求从发出到读完应答；到点按“账号同步到 Keycloak 失败”处理 | user |
+| `fleet.security.oauth2.jwk-set.connect-timeout` | 2s | 连接 Keycloak 取元数据与公钥：资源服务器验访问令牌、令牌端点验主体令牌共用 | utils |
+| `fleet.security.oauth2.jwk-set.read-timeout` | 5s | 同上，整次请求的时限；到点按“暂时取不到”处理（资源服务器回 401，令牌端点回 503） | utils |
+| `fleet.security.identity.openbao.transit.connect-timeout` | 1s | 连接 OpenBao 的签名会话（事务令牌与业务上下文的签名） | fleet-identity |
+| `fleet.security.identity.openbao.transit.read-timeout` | 2s | 同上，一次签名请求的读超时 | fleet-identity |
+
+取 Keycloak 管理令牌（客户端凭证）仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`（连接 5 秒、读 10 秒）。数据库连接池借连接最多等 1 秒（`application.yml` 的 `max-wait`），不在 Nacos。

@@ -2,7 +2,7 @@
 
 `user` 是用户中心微服务，负责真实用户体系、认证授权、租户、角色和权限资源管理。
 
-个人公共库固定为 `com:utils:2.4.0`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
+个人公共库固定为 `com:utils:2.5.0`、`com:rpc-api:2.0.0`。个人与美联共用同一阿里云私有 Maven 地址：个人沿用 `com` group，公司保留 `com.kellen` group；artifact 名仍为 `utils` / `rpc-api`，Java package 不随 Maven 坐标改变。公共库须先完成 Maven Local 验证并独立发布私库，消费者再按精确坐标拉取；已有同版制品不得覆盖。
 
 ## 启动入口
 
@@ -46,7 +46,7 @@
 
 第5阶段起登录、口令、令牌签发、注销与机器到机器凭证都在 Keycloak（`github-dev` 域，由 `../utils/ops/github-dev/keycloak/terraform` 管理）：浏览器经网关 BFF 登录（授权码加 PKCE），服务与脚本带 Bearer 访问令牌。user 不再签发或校验自签 JWT；登录、刷新、注销会话，第三方 HMAC 会话与开放接口签名校验，`/oauth2/*` 与发现文档，OAuth 客户端管理接口都已删除，不留兼容层。
 
-user 自己是资源服务器（`com:utils:2.4.0` 自动配置）：校验访问令牌的签发方、受众 `github-api` 与有效期，按令牌里的 `user_id` 与请求头 `X-Tenant-Id` 取业务上下文（权限码、`ROLE_<角色编码>`、`ROLE_<管理员分类>`、部门、数据范围、可访问租户）。角色编码不能用管理员分类的保留名（`PLATFORM_SUPER_ADMIN`、`TENANT_ADMIN`），建、改角色时拒绝，拼权限时跳过残留的重名角色。其他服务经 Dubbo 向 user 取同一份上下文：用户上下文模式 `off` 时调 `SecurityContextRpcService`，其余模式凭事务令牌调 `UserContextRpcService` 取签名的上下文；user 自己在本地计算（bean 名 `securityContextSource`），不经 Dubbo、不申请事务令牌，模式不是 `off` 时同样签名后缓存。
+user 自己是资源服务器（`com:utils:2.5.0` 自动配置）：校验访问令牌的签发方、受众 `github-api` 与有效期，按令牌里的 `user_id` 与请求头 `X-Tenant-Id` 取业务上下文（权限码、`ROLE_<角色编码>`、`ROLE_<管理员分类>`、部门、数据范围、可访问租户）。角色编码不能用管理员分类的保留名（`PLATFORM_SUPER_ADMIN`、`TENANT_ADMIN`），建、改角色时拒绝，拼权限时跳过残留的重名角色。其他服务经 Dubbo 向 user 取同一份上下文：用户上下文模式 `off` 时调 `SecurityContextRpcService`，其余模式凭事务令牌调 `UserContextRpcService` 取签名的上下文；user 自己在本地计算（bean 名 `securityContextSource`），不经 Dubbo、不申请事务令牌，模式不是 `off` 时同样签名后缓存。
 
 服务身份第三期（1.6.8 起）user 还是事务令牌服务，规则见 `../utils/docs/ai-coding/AUTH_SPEC.md` 的“用户上下文令牌”一节：`POST /internal/tts/token` 按 RFC 8693 用外部请求的访问令牌换事务令牌（`txntoken+jwt`，300 秒），申请方按客户端证书认（RFC 8705 `tls_client_auth`），只收 Nacos `fleet.security.tts.requesters` 登记的服务；`GET /internal/tts/jwks` 发布公钥集合。两条路径只给策略表 HTTP 路由 `user-tts` 登记的调用方。签名用 OpenBao Transit 的 `fleet-txn-token` 钥（ES256，不可导出，每周自动加一版），新版本先发布进公钥集合、满 10 分钟才用来签名；user 以证书登录 OpenBao 的 `user-tts` 角色，只许用这把钥签名、读公钥。用户上下文模式（Nacos `FLEET_SECURITY` 的 `fleet.security.user-context.mode`）缺省 `off`。
 
@@ -502,7 +502,7 @@ docs/ai-coding
 
 ## 验证命令
 
-公共依赖固定为 `com:utils:2.4.0`。Actuator 管理端点使用公共包的独立令牌安全链；`security.actuator.token` 必须从个人 namespace 或环境注入，缺失时仅 health 可访问。业务接口只认 Keycloak 访问令牌，不使用该管理令牌。
+公共依赖固定为 `com:utils:2.5.0`。Actuator 管理端点使用公共包的独立令牌安全链；`security.actuator.token` 必须从个人 namespace 或环境注入，缺失时仅 health 可访问。业务接口只认 Keycloak 访问令牌，不使用该管理令牌。
 
 ```bash
 ./gradlew clean compileJava test
@@ -641,3 +641,17 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 - 依赖升到 `com:utils:2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）、`com:fleet-identity:1.1.1`（只改测试夹具）：生产代码、接口与配置不变。测试支撑用 `com:fleet-test-support:1.0.1`，它的测试域与线上一样允许改用户名。
 - 表结构与 Keycloak 账号同步两类测试移到 `src/integrationTest`，改由 CI 起临时 PostgreSQL 18 与 Keycloak 容器，不再需要 NAS 上的测试库、测试域和 `FLEET_PG_TEST`、`FLEET_KC_TEST` 开头的环境变量；CI 逐类核对实际执行数，有跳过就失败。单元测试与容器测试共用的实体清单放在 `src/testFixtures`。
 - 回滚：退回 `1.7.0`（utils 2.3.0、fleet-identity 1.1.0），没有数据库变更。
+
+### 服务间熔断与 utils 2.5.0（1.7.2）
+
+服务间熔断限流（kellen-workspace 的设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`，计划 Task 17）：user 访问 Keycloak、OpenBao 与数据库连接池都有明确时限，对方卡住时在调用方放弃之前先失败。
+
+- 依赖升到 `com:utils:2.5.0`、`com:fleet-identity:1.2.0`（测试夹具），测试支撑升到 `com:fleet-test-support:1.1.0`；CI 固定到 utils 发布提交 3096526。
+- Keycloak 管理接口（账号同步）：连接 2 秒、读 5 秒（原为写死的 5 秒、10 秒），可用 `fleet.keycloak.admin.connect-timeout`、`fleet.keycloak.admin.read-timeout` 改。读超时管整次请求，管理接口不答或一点一点吐字节，到点都按现有的“账号同步到 Keycloak 失败”处理。取管理令牌仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`（5 秒、10 秒）。
+- 令牌端点校验主体令牌：取 Keycloak 元数据与公钥同资源服务器按 `fleet.security.oauth2.jwk-set.*` 限时（连接 2 秒、整次请求 5 秒；原为库缺省的各 30 秒、按每次读计时），到点按现有的“暂时取不到”回 503。资源服务器自己取公钥的超时随 utils 2.5.0 生效，本服务不用改。
+- OpenBao 签名会话（事务令牌与业务上下文的签名）：连接 1 秒、读 2 秒，随 fleet-identity 1.2.0 生效（`fleet.security.identity.openbao.transit.*`），本服务代码不变。
+- 数据库连接池借连接最多等 1 秒（`max-wait`，原 3 秒），比调用方的超时短，提供方先放弃。
+- 随 utils 2.5.0 变的：Dubbo 调用方收不到 user 提供方的原异常（例如 strict 下 `getUserById` 的租户不符），只收到 `Internal error processing UserRpcService#getUserById`，原异常记在 user 日志（ERROR，带 trace_id）；`UserContextRpcService` 拒绝时回的 `RpcException` 码与消息不变。熔断与并发上限由 Nacos `traffic-governance.yaml` 的 `fleet.resilience.mode` 控制，没配时是 off。
+- 新增和改过的键、缺省值见 `docs/ai-coding/ENVIRONMENT_CONFIG_SPEC.md`，都在启动时生效，改了重启 user。
+- 测试：`KeycloakAccountTimeoutTest`（管理接口不答、一点一点吐，都在读超时放弃）、`SubjectTokenValidatorTest` 的四个卡住用例（元数据、公钥、配了公钥地址、恢复后不用重启）。按测试规范不卡耗时上限：只核对不早于读超时放弃、请求不重发，另设 10 秒总时限防止挂住。
+- 回滚：退回 `1.7.1`（utils 2.4.0、fleet-identity 1.1.1），没有数据库变更，Nacos 里多出来的键旧版忽略。按 utils 的回滚顺序，先把 `fleet.resilience.mode` 改回 observe 或 off，再退版本。

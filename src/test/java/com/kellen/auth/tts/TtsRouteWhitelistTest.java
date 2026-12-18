@@ -11,6 +11,7 @@ import com.kellen.security.identity.SecurityMode;
 import com.kellen.security.identity.SecurityStartupModes;
 import com.kellen.security.identity.TestPki;
 import com.kellen.security.identity.openbao.FakeTransit;
+import com.kellen.security.oauth2.FleetOAuth2Properties;
 import com.kellen.security.txn.TxnTokens;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -173,9 +174,9 @@ class TtsRouteWhitelistTest {
             TtsProperties properties = TtsTestRegistry.properties();
             TxnTokenIssuer issuer = new TxnTokenIssuer(new TxnSigningKeys(transit, properties, clock, new SimpleMeterRegistry()),
                     new TransitJwsSigner(transit, "fleet-txn-token"), properties, TtsTestRegistry.TRUST_DOMAIN, clock);
-            return new TokenExchangeController(properties,
-                    new SubjectTokenValidator(properties, null, "https://keycloak.invalid/realms/github-dev"), securityContext, issuer,
-                    TtsTestRegistry.TRUST_DOMAIN, tokens);
+            SubjectTokenValidator subjectTokens = new SubjectTokenValidator(properties, null, "https://keycloak.invalid/realms/github-dev",
+                    new FleetOAuth2Properties.JwkSet());
+            return new TokenExchangeController(properties, subjectTokens, securityContext, issuer, TtsTestRegistry.TRUST_DOMAIN, tokens);
         }
     }
 }

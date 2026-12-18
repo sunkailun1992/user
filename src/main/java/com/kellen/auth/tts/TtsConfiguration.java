@@ -7,6 +7,7 @@ import com.kellen.security.identity.WorkloadIdentitySource;
 import com.kellen.security.identity.openbao.OpenBaoTransit;
 import com.kellen.security.identity.openbao.TransitOperations;
 import com.kellen.security.identity.openbao.TransitUnavailableException;
+import com.kellen.security.oauth2.FleetOAuth2Properties;
 import com.kellen.security.txn.FleetTxnTokenAutoConfiguration;
 import com.kellen.security.txn.SignedContextCodec;
 import com.nimbusds.jose.KeySourceException;
@@ -75,15 +76,19 @@ public class TtsConfiguration {
     }
 
     /**
-     * 主体令牌的校验：签发方与公钥集合同 user 的资源服务器（只配签发方时第一次用到才发现，构造时不联网），受众按申请方登记核对。
+     * 主体令牌的校验：签发方、公钥集合与取它们的超时同 user 的资源服务器（只配签发方时第一次用到才发现，构造时不联网），受众按申请方
+     * 登记核对。
      *
      * @param properties     令牌服务配置
      * @param resourceServer Spring Boot 资源服务器配置：{@code issuer-uri}、{@code jwk-set-uri}
+     * @param fleet          utils 的 OAuth2 配置：取发现文档与公钥集合的超时 {@code fleet.security.oauth2.jwk-set.*}
      * @return 主体令牌的校验
      */
     @Bean
-    public SubjectTokenValidator subjectTokenValidator(TtsProperties properties, OAuth2ResourceServerProperties resourceServer) {
-        return new SubjectTokenValidator(properties, resourceServer.getJwt().getJwkSetUri(), resourceServer.getJwt().getIssuerUri());
+    public SubjectTokenValidator subjectTokenValidator(TtsProperties properties, OAuth2ResourceServerProperties resourceServer,
+                                                       FleetOAuth2Properties fleet) {
+        return new SubjectTokenValidator(properties, resourceServer.getJwt().getJwkSetUri(), resourceServer.getJwt().getIssuerUri(),
+                fleet.getJwkSet());
     }
 
     /**

@@ -9,6 +9,7 @@ import com.kellen.security.identity.SecurityStartupModes;
 import com.kellen.security.identity.TestPki;
 import com.kellen.security.identity.WorkloadIdentitySource;
 import com.kellen.security.identity.openbao.TransitOperations;
+import com.kellen.security.oauth2.FleetOAuth2Properties;
 import com.kellen.security.txn.FleetTxnTokenAutoConfiguration;
 import com.kellen.security.txn.TxnTokenVerifier;
 import com.nimbusds.jose.KeySourceException;
@@ -74,6 +75,7 @@ class TtsConfigurationTest {
         runner.withBean(IdentityProperties.class, TtsConfigurationTest::identityProperties)
                 .withBean(WorkloadIdentitySource.class, () -> new FakeIdentitySource(TestPki.create("github-dev"), "user"))
                 .withBean(OAuth2ResourceServerProperties.class, TtsConfigurationTest::resourceServerProperties)
+                .withBean(FleetOAuth2Properties.class, FleetOAuth2Properties::new)
                 .withBean(AuthSecurityContextResolver.class, () -> mock(AuthSecurityContextResolver.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed()

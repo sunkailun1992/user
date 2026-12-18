@@ -7,6 +7,7 @@ import com.kellen.security.http.servlet.HttpCallerIdentity;
 import com.kellen.security.identity.MutableClock;
 import com.kellen.security.identity.SpiffeId;
 import com.kellen.security.identity.openbao.FakeTransit;
+import com.kellen.security.oauth2.FleetOAuth2Properties;
 import com.kellen.security.oauth2.SecurityContextResult;
 import com.kellen.security.oauth2.test.FakeIssuer;
 import com.kellen.security.txn.TxnTokenVerifier;
@@ -89,7 +90,7 @@ class TokenExchangeControllerTest {
 
     @BeforeEach
     void setUp() {
-        mvc = mvc(new SubjectTokenValidator(properties, null, keycloak.issuer()));
+        mvc = mvc(new SubjectTokenValidator(properties, null, keycloak.issuer(), new FleetOAuth2Properties.JwkSet()));
     }
 
     @Test
@@ -423,7 +424,7 @@ class TokenExchangeControllerTest {
             issuer = stopped.issuer();
             token = stopped.token(claims -> claims.subject("kc-1").claim("user_id", "u1"));
         }
-        MockMvc unreachable = mvc(new SubjectTokenValidator(properties, null, issuer));
+        MockMvc unreachable = mvc(new SubjectTokenValidator(properties, null, issuer, new FleetOAuth2Properties.JwkSet()));
 
         unreachable.perform(request(TxnTokens.TOKEN_PATH, form("ai", token, "fleet.rpc"), "ai"))
                 .andExpect(status().isServiceUnavailable())
