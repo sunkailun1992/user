@@ -644,14 +644,18 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 
 ### 服务间熔断与 utils 2.5.0（1.7.2）
 
-服务间熔断限流（kellen-workspace 的设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`，计划 Task 17）：user 访问 Keycloak、OpenBao 与数据库连接池都有明确时限，对方卡住时在调用方放弃之前先失败。
+服务间熔断限流（kellen-workspace 的设计稿 `docs/superpowers/specs/2026-12-15-service-resilience-design.md`，计划 Task 17）：user 调 Keycloak 管理接口、取 Keycloak 元数据与公钥、调 OpenBao 签名和借数据库连接，每一次都有超时，对方卡住时到点失败；例外和要留意的地方见本节末尾的“已知边界”。
 
 - 依赖升到 `com:utils:2.5.0`、`com:fleet-identity:1.2.0`（测试夹具），测试支撑升到 `com:fleet-test-support:1.1.0`；CI 固定到 utils 发布提交 3096526。
-- Keycloak 管理接口（账号同步）：连接 2 秒、读 5 秒（原为写死的 5 秒、10 秒），可用 `fleet.keycloak.admin.connect-timeout`、`fleet.keycloak.admin.read-timeout` 改。读超时管整次请求，管理接口不答或一点一点吐字节，到点都按现有的“账号同步到 Keycloak 失败”处理。取管理令牌仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`（5 秒、10 秒）。
+- Keycloak 管理接口（账号同步）：连接 2 秒、读 5 秒（原为写死的 5 秒、10 秒），可用 `fleet.keycloak.admin.connect-timeout`、`fleet.keycloak.admin.read-timeout` 改，必须大于 0（写 0 或负数启动失败，留空按缺省）。读超时管整次请求，管理接口不答或一点一点吐字节，到点都按现有的“账号同步到 Keycloak 失败”处理。
 - 令牌端点校验主体令牌：取 Keycloak 元数据与公钥同资源服务器按 `fleet.security.oauth2.jwk-set.*` 限时（连接 2 秒、整次请求 5 秒；原为库缺省的各 30 秒、按每次读计时），到点按现有的“暂时取不到”回 503。资源服务器自己取公钥的超时随 utils 2.5.0 生效，本服务不用改。
-- OpenBao 签名会话（事务令牌与业务上下文的签名）：连接 1 秒、读 2 秒，随 fleet-identity 1.2.0 生效（`fleet.security.identity.openbao.transit.*`），本服务代码不变。
+- OpenBao 签名会话（事务令牌与业务上下文的签名）：连接 1 秒、读 2 秒（两次读之间最多等 2 秒，不是整次时限），随 fleet-identity 1.2.0 生效（`fleet.security.identity.openbao.transit.*`），本服务代码不变。
 - 数据库连接池借连接最多等 1 秒（`max-wait`，原 3 秒），比调用方的超时短，提供方先放弃。
 - 随 utils 2.5.0 变的：Dubbo 调用方收不到 user 提供方的原异常（例如 strict 下 `getUserById` 的租户不符），只收到 `Internal error processing UserRpcService#getUserById`，原异常记在 user 日志（ERROR，带 trace_id）；`UserContextRpcService` 拒绝时回的 `RpcException` 码与消息不变。熔断与并发上限由 Nacos `traffic-governance.yaml` 的 `fleet.resilience.mode` 控制，没配时是 off。
 - 新增和改过的键、缺省值见 `docs/ai-coding/ENVIRONMENT_CONFIG_SPEC.md`，都在启动时生效，改了重启 user。
-- 测试：`KeycloakAccountTimeoutTest`（管理接口不答、一点一点吐，都在读超时放弃）、`SubjectTokenValidatorTest` 的四个卡住用例（元数据、公钥、配了公钥地址、恢复后不用重启）。按测试规范不卡耗时上限：只核对不早于读超时放弃、请求不重发，另设 10 秒总时限防止挂住。
+- 测试：`KeycloakAccountTimeoutTest`（管理接口不答、一点一点吐，都在读超时放弃；超时取值的校验）、`SubjectTokenValidatorTest` 的六个卡住用例（元数据、公钥各有不答与一点一点吐，配了公钥地址，恢复后不用重启）、`TtsConfigurationTest`（令牌端点用的是配置的公钥超时）。按测试规范不卡耗时上限：只核对不早于读超时放弃（Spring 的 JDK 请求工厂发出请求以后才开始计时，到点由定时线程触发，不会提前）、请求不重发，另设总时限防止挂住；读超时配成比缺省长的 5.5 秒那两例，靠这个下限证明用上了配置的值。
+- 已知边界：
+  - 取 Keycloak 管理令牌仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`：连接 5 秒、读 10 秒，读按两次读之间计；单条 SQL 最长 30 秒（`application.yml` 的 `socket-timeout`）。两处同设计稿“已知边界”里取访问令牌、单条 SQL 那一条，这次不动：影响是 user 多占一个线程或连接，调用方照样按时放弃。
+  - 令牌端点取公钥最长 5 秒，和申请方等事务令牌的 5 秒一样长；服务启动后第一次用到时要先取元数据再取公钥，最长约 10 秒，元数据取不到时同时来的请求排队，一个接一个各等满一次。Keycloak 卡住时申请方先放弃，user 到点回 503，期间多占线程。
+  - 账号同步的写请求（建账号、改资料、启停）超时，Keycloak 那边可能已经做了：本地事务回滚，补偿却只在调用成功后才登记，Keycloak 里可能多出账号或改动（再建同名账号报“用户名已存在”），要维护者到 Keycloak 核对。这是原有行为，读超时从 10 秒缩到 5 秒后更容易碰到。
 - 回滚：退回 `1.7.1`（utils 2.4.0、fleet-identity 1.1.1），没有数据库变更，Nacos 里多出来的键旧版忽略。按 utils 的回滚顺序，先把 `fleet.resilience.mode` 改回 observe 或 off，再退版本。

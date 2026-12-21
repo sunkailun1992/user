@@ -180,7 +180,7 @@ dependencies {
     // Spring Security Test：提供 MockMvc 安全上下文和 @WithMockUser，支持从请求层验证权限控制。
     testImplementation 'org.springframework.security:spring-security-test'
     // MockWebServer：模拟 Keycloak 的 Admin REST API 与令牌端点，验证账号同步的请求与失败处理。
-    // 版本跟随 Spring Cloud BOM 管理的 OkHttp（4.12.0），测试与线上用同一个 OkHttp。
+    // 版本跟随 Spring Cloud BOM 管理的 OkHttp（4.12.1），测试与线上用同一个 OkHttp。
     testImplementation 'com.squareup.okhttp3:mockwebserver'
     // 服务身份测试夹具：Transit 替身与可调时钟（FakeTransit、MutableClock），测试证书与身份来源替身（TestPki、FakeIdentitySource）。
     testImplementation "com:fleet-identity:${fleetIdentityVersion}:test-fixtures"

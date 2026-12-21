@@ -1,6 +1,6 @@
 # GitHub 环境配置入口规范
 
-个人项目与美联公司开发环境分别维护。代码使用 main（正式主干）、test（集成测试）、preprod（发布候选）和短功能分支；Git 阶段不自动切换 Spring profile 或 Nacos namespace，也不代表环境已部署。
+个人项目与美联公司开发环境分别维护。代码只用 main（正式主干）和短功能分支，不再建 test、preprod 长期分支（见 `BRANCHING_SPEC.md`）；Git 阶段不自动切换 Spring profile 或 Nacos namespace，也不代表环境已部署。
 
 | profile | 默认 namespace | Nacos 地址变量 |
 |---|---|---|
@@ -28,11 +28,11 @@ config 与 discovery 共用 custom.nacos-ip/custom.namespace。Dubbo、Nacos AI 
 
 | 键 | 缺省 | 管什么 | 由谁读 |
 |---|---|---|---|
-| `fleet.keycloak.admin.connect-timeout` | 2s | 连接 Keycloak 管理接口（账号同步） | user |
-| `fleet.keycloak.admin.read-timeout` | 5s | 一次管理接口请求从发出到读完应答；到点按“账号同步到 Keycloak 失败”处理 | user |
+| `fleet.keycloak.admin.connect-timeout` | 2s | 连接 Keycloak 管理接口（账号同步）；必须大于 0 | user |
+| `fleet.keycloak.admin.read-timeout` | 5s | 一次管理接口请求从发出到读完应答；到点按“账号同步到 Keycloak 失败”处理。必须大于 0：写 0 或负数启动失败，留空按缺省 | user |
 | `fleet.security.oauth2.jwk-set.connect-timeout` | 2s | 连接 Keycloak 取元数据与公钥：资源服务器验访问令牌、令牌端点验主体令牌共用 | utils |
 | `fleet.security.oauth2.jwk-set.read-timeout` | 5s | 同上，整次请求的时限；到点按“暂时取不到”处理（资源服务器回 401，令牌端点回 503） | utils |
 | `fleet.security.identity.openbao.transit.connect-timeout` | 1s | 连接 OpenBao 的签名会话（事务令牌与业务上下文的签名） | fleet-identity |
-| `fleet.security.identity.openbao.transit.read-timeout` | 2s | 同上，一次签名请求的读超时 | fleet-identity |
+| `fleet.security.identity.openbao.transit.read-timeout` | 2s | 同上，两次读之间最多等多久（不是整次请求的时限） | fleet-identity |
 
-取 Keycloak 管理令牌（客户端凭证）仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`（连接 5 秒、读 10 秒）。数据库连接池借连接最多等 1 秒（`application.yml` 的 `max-wait`），不在 Nacos。
+取 Keycloak 管理令牌（客户端凭证）仍按 utils 的 `fleet.security.oauth2.token-endpoint.*`（连接 5 秒、读 10 秒，读按两次读之间计）。数据库连接池借连接最多等 1 秒（`application.yml` 的 `max-wait`），不在 Nacos。
