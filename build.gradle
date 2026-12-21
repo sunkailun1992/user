@@ -13,7 +13,7 @@ plugins {
  * 项目基础信息
  */
 group = 'com'
-version = '1.7.1'
+version = '1.7.3'
 description = 'user'
 
 def privateMavenUrl = providers.gradleProperty('privateMavenUrl')

@@ -641,3 +641,9 @@ Admin/Zipkin 模板与三 profile 的 imports 已退役。服务 JVM 的可选 O
 - 依赖升到 `com:utils:2.4.0`（S3 兼容存储改用 AWS SDK v2、删除 MinIO，本服务不用对象存储）、`com:fleet-identity:1.1.1`（只改测试夹具）：生产代码、接口与配置不变。测试支撑用 `com:fleet-test-support:1.0.1`，它的测试域与线上一样允许改用户名。
 - 表结构与 Keycloak 账号同步两类测试移到 `src/integrationTest`，改由 CI 起临时 PostgreSQL 18 与 Keycloak 容器，不再需要 NAS 上的测试库、测试域和 `FLEET_PG_TEST`、`FLEET_KC_TEST` 开头的环境变量；CI 逐类核对实际执行数，有跳过就失败。单元测试与容器测试共用的实体清单放在 `src/testFixtures`。
 - 回滚：退回 `1.7.0`（utils 2.3.0、fleet-identity 1.1.0），没有数据库变更。
+
+### Nacos 地址不带默认值（1.7.3）
+
+- 去掉 dev、test、prod 三套配置里 Nacos 地址的默认值（原为开发环境 Nacos 的私网地址，公开仓库不该带）：`custom.nacos-ip` 先读 `GITHUB_NACOS_DEV_SERVER_ADDR`、再读 `GITHUB_NACOS_SERVER_ADDR`，两者都缺时启动即失败（Nacos 配置解析报 `illegal URI: http://${GITHUB_NACOS_SERVER_ADDR}/…`），不再静默连到写在仓库里的地址；值由私有引导文件 `config/application-dev.*`、托管启动的 application.properties 或同名环境变量提供。
+- 另删去 `GlobalExceptionHandler` 类注释的 `@phone` 行；除这行注释外，生产代码与接口不变。
+- 回滚：换回上一版 Jar（上一版仍带默认地址），没有数据库变更。
