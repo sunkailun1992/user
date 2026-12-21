@@ -36,9 +36,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 建临时账号、改资料、启停、重置口令、删除，逐步读回。
  *
  * <p>本机没有 Docker 时整类跳过。客户端密钥每次启动现生成；账号的用户名带随机后缀，测试结束一定删除。</p>
+ *
+ * <p>不读 main 的 {@code application.yml}：integrationTest 套件的类路径上没有 src/test 那份关掉 Nacos 的配置，
+ * 读了就会按 dev profile 导入 Nacos，而 Nacos 地址只由私有配置或环境变量提供，CI 上没有。</p>
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = KeycloakAccountIT.Config.class, properties = {
+        "spring.config.name=keycloak-account-it-isolated", "spring.application.name=user",
+        "spring.cloud.nacos.config.enabled=false", "spring.cloud.nacos.config.import-check.enabled=false",
+        "spring.cloud.nacos.discovery.enabled=false",
         "spring.security.oauth2.client.registration.keycloak-admin.provider=keycloak",
         "spring.security.oauth2.client.registration.keycloak-admin.client-id=github-user-admin",
         "spring.security.oauth2.client.registration.keycloak-admin.authorization-grant-type=client_credentials",
