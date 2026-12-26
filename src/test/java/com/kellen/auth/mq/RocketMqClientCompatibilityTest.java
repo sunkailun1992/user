@@ -1,6 +1,7 @@
 package com.kellen.auth.mq;
 
 import com.kellen.config.mq.MqAutoConfiguration;
+import com.kellen.traffic.CanaryAutoConfiguration;
 import com.kellen.utils.mq.MqTemplate;
 import org.apache.rocketmq.common.MQVersion;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration;
@@ -21,7 +22,8 @@ class RocketMqClientCompatibilityTest {
     @Test
     void aclProducerStartsOnServerLineClient() throws ClassNotFoundException {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(RocketMQAutoConfiguration.class, MqAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(CanaryAutoConfiguration.class, RocketMQAutoConfiguration.class,
+                        MqAutoConfiguration.class))
                 .withPropertyValues("rocketmq.name-server=127.0.0.1:9876",
                         "rocketmq.producer.group=github-dev-user-producer",
                         "rocketmq.producer.access-key=github-dev-user",

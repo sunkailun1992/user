@@ -17,6 +17,7 @@ import com.kellen.security.UserContextHolder;
 import com.kellen.security.config.TenantProperties;
 import com.kellen.security.oauth2.FleetResourceServerAutoConfiguration;
 import com.kellen.security.oauth2.SecurityUserCache;
+import com.kellen.traffic.CanaryTestPolicies;
 import com.kellen.traffic.TrafficGovernanceProperties;
 import com.kellen.utils.context.TenantContextHolder;
 import jakarta.servlet.http.HttpServletRequest;
@@ -362,7 +363,7 @@ class AuthRoleResourceTenantHttpIntegrationTest {
         }
         @Bean WebMvcConfigurer requestTenant(TenantProperties tenant) {
             return new WebMvcConfigurer() { @Override public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(new ReqInterceptor(tenant, new TrafficGovernanceProperties()));
+                registry.addInterceptor(new ReqInterceptor(tenant, new TrafficGovernanceProperties(), CanaryTestPolicies.stable("user")));
                 registry.addInterceptor(new HandlerInterceptor() {
                     @Override public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
                         HANDLING.set(true);

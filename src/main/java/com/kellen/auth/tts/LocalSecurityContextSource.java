@@ -86,7 +86,7 @@ public class LocalSecurityContextSource implements SecurityContextSource {
             return computeLocally(userId, requestedTenantId);
         }
         CanaryContext.Snapshot canary = CanaryContext.get();
-        String route = SecurityUserCache.route(canary == null ? null : canary.grant().tag());
+        String route = SecurityUserCache.route(canary == null ? null : canary.tag());
         SecurityMode mode = modes.current();
         if (mode == SecurityMode.OFF) {
             return unsigned(userId, requestedTenantId, route);
