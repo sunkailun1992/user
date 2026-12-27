@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>本机没有 Docker 时整类跳过。客户端密钥每次启动现生成；账号的用户名带随机后缀，测试结束一定删除。</p>
  *
  * <p>不读 main 的 {@code application.yml}：integrationTest 套件的类路径上没有 src/test 那份关掉 Nacos 的配置，
- * 读了就会按 dev profile 导入 Nacos，而 Nacos 地址只由私有配置或环境变量提供，CI 上没有。</p>
+ * 读了就会按缺省的 prod profile 导入 Nacos，而那台 Nacos 只在内网可达，CI 上连不到。</p>
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = KeycloakAccountIT.Config.class, properties = {
